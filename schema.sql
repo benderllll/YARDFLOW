@@ -58,8 +58,8 @@ create or replace function public.is_admin() returns boolean language sql stable
 create or replace function public.admin_approve_seller(target_user uuid, application uuid) returns void language plpgsql security definer set search_path=public as $$
 begin
  if not public.is_admin() then raise exception 'Admin only'; end if;
- update public.profiles set role='seller' where id=target_user;
- update public.seller_applications set status='approved',business_name=business_name where id=application and user_id=target_user;
+ update public.profiles p set role='seller', business_name=(select a.business_name from public.seller_applications a where a.id=application and a.user_id=target_user) where p.id=target_user;
+ update public.seller_applications a set status='approved' where a.id=application and a.user_id=target_user;
 end; $$;
 alter table public.profiles enable row level security;
 alter table public.seller_applications enable row level security;
@@ -67,8 +67,9 @@ alter table public.products enable row level security;
 alter table public.saved_products enable row level security;
 alter table public.orders enable row level security;
 alter table public.order_items enable row level security;
+drop policy if exists "profile owner update safe fields" on public.profiles;
+drop policy if exists "admins manage profiles" on public.profiles;
 create policy "profiles readable by authenticated" on public.profiles for select to authenticated using (true);
-create policy "profile owner update safe fields" on public.profiles for update to authenticated using(id=auth.uid() or public.is_admin()) with check(id=auth.uid() or public.is_admin());
 create policy "admins manage profiles" on public.profiles for all to authenticated using(public.is_admin()) with check(public.is_admin());
 create policy "seller applications own insert" on public.seller_applications for insert to authenticated with check(user_id=auth.uid());
 create policy "applications owner or admin read" on public.seller_applications for select to authenticated using(user_id=auth.uid() or public.is_admin());
